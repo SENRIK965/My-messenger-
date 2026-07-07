@@ -41,6 +41,13 @@ class ChatRepository {
 
     fun logout() = auth.signOut()
 
+    // Сохраняет текущий FCM-токен устройства в документ пользователя
+    suspend fun saveFcmToken() {
+        val uid = currentUserId ?: return
+        val token = com.google.firebase.messaging.FirebaseMessaging.getInstance().token.await()
+        db.collection("users").document(uid).update("fcmToken", token).await()
+    }
+
     // ---------- Поиск пользователя по email (чтобы начать чат) ----------
 
     suspend fun findUserByEmail(email: String): User? {
@@ -96,37 +103,93 @@ class ChatRepository {
         awaitClose { listener.remove() }
     }
 
-    // Живой поток сообщений внутри чата
+    // Живой поток сообщений внутри чата (с фильтрацией удаленных у себя)
     fun observeMessages(chatId: String): Flow<List<Message>> = callbackFlow {
+        val myId = currentUserId
         val listener = db.collection("chats").document(chatId)
             .collection("messages")
             .orderBy("timestamp", Query.Direction.ASCENDING)
             .addSnapshotListener { snapshot, _ ->
                 val messages = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(Message::class.java)?.copy(id = doc.id)
+                    val message = doc.toObject(Message::class.java)?.copy(id = doc.id)
+                    
+                    // Вытаскиваем список тех, кто удалил сообщение
+                    val deletedBy = doc.get("deletedBy") as? List<*>
+                    
+                    // Если мой ID есть в списке deletedBy, то это сообщение мы НЕ возвращаем (скрываем)
+                    if (deletedBy?.contains(myId) == true) null else message
                 } ?: emptyList()
                 trySend(messages)
             }
         awaitClose { listener.remove() }
     }
 
-    suspend fun sendMessage(chatId: String, text: String) {
-        val myId = currentUserId ?: throw IllegalStateException("Не авторизован")
-        val timestamp = System.currentTimeMillis()
-        val message = Message(senderId = myId, text = text, timestamp = timestamp)
+    // ---------- Редактирование и удаление сообщений ----------
 
-        db.collection("chats").document(chatId)
-            .collection("messages")
-            .add(message)
-            .await()
+    // 1. Редактирование сообщения у всех
+    suspend fun editMessage(chatId: String, messageId: String, newText: String): Result<Unit> {
+        return try {
+            val myId = currentUserId ?: throw IllegalStateException("Не авторизован")
+            
+            val messageDoc = db.collection("chats").document(chatId)
+                .collection("messages").document(messageId).get().await()
+                
+            if (messageDoc.getString("senderId") != myId) {
+                throw IllegalStateException("Нельзя редактировать чужие сообщения")
+            }
 
-        db.collection("chats").document(chatId)
-            .update(
-                mapOf(
-                    "lastMessage" to text,
-                    "lastMessageTime" to timestamp
-                )
-            )
-            .await()
+            db.collection("chats").document(chatId)
+                .collection("messages").document(messageId)
+                .update(
+                    mapOf(
+                        "text" to newText,
+                        "edited" to true
+                    )
+                ).await()
+            
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // 2. Удаление сообщения У ВСЕХ
+    suspend fun deleteMessageForEveryone(chatId: String, messageId: String): Result<Unit> {
+        return try {
+            val myId = currentUserId ?: throw IllegalStateException("Не авторизован")
+            
+            val messageRef = db.collection("chats").document(chatId)
+                .collection("messages").document(messageId)
+                
+            val messageDoc = messageRef.get().await()
+            if (messageDoc.getString("senderId") != myId) {
+                throw IllegalStateException("Удалить у всех можно только свое сообщение")
+            }
+
+            messageRef.delete().await()
+            db.collection("chats").document(chatId).update("lastMessage", "Сообщение удалено").await()
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // 3. Удаление сообщения У СЕБЯ (Локально)
+    suspend fun deleteMessageForMe(chatId: String, messageId: String): Result<Unit> {
+        return try {
+            val myId = currentUserId ?: throw IllegalStateException("Не авторизован")
+            
+            val messageRef = db.collection("chats").document(chatId)
+                .collection("messages").document(messageId)
+            
+            messageRef.update(
+                "deletedBy", com.google.firebase.firestore.FieldValue.arrayUnion(myId)
+            ).await()
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 }
