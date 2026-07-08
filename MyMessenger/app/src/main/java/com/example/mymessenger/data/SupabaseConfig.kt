@@ -21,7 +21,7 @@ package com.example.mymessenger.data
 //    -> Save policy
 //    (без этого шага загрузка файлов будет падать с ошибкой 403)
 object SupabaseConfig {
-    const val SUPABASE_URL = "ВПИШИ_СЮДА_SUPABASE_URL"
-    const val SUPABASE_ANON_KEY = "ВПИШИ_СЮДА_ANON_KEY"
+    const val SUPABASE_URL = "https://zzlvroenkppytwfskjbl.supabase.co"
+    const val SUPABASE_ANON_KEY = "sb_publishable_aLaNqXyJviLczxFn9HSFow_ZbjUunXW"
     const val BUCKET = "media"
 }

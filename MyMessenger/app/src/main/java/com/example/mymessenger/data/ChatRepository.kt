@@ -295,7 +295,6 @@ class ChatRepository {
             val request = Request.Builder()
                 .url("${SupabaseConfig.SUPABASE_URL}/storage/v1/object/${SupabaseConfig.BUCKET}/$fileName")
                 .header("apikey", SupabaseConfig.SUPABASE_ANON_KEY)
-                .header("Authorization", "Bearer ${SupabaseConfig.SUPABASE_ANON_KEY}")
                 .header("Content-Type", contentType)
                 .post(requestBody)
                 .build()
