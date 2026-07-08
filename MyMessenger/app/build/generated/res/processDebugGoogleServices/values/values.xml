@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gcm_defaultSenderId" translatable="false">868010611322</string>
+    <string name="google_api_key" translatable="false">AIzaSyAN6Q2OpgW3YjUxlRNonL_ld-wZazE_OGc</string>
+    <string name="google_app_id" translatable="false">1:868010611322:android:677ff185e792ac385121c3</string>
+    <string name="google_crash_reporting_api_key" translatable="false">AIzaSyAN6Q2OpgW3YjUxlRNonL_ld-wZazE_OGc</string>
+    <string name="google_storage_bucket" translatable="false">mymessenger-f6f1a.firebasestorage.app</string>
+    <string name="project_id" translatable="false">mymessenger-f6f1a</string>
+</resources>
